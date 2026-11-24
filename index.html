@@ -190,6 +190,7 @@ textarea.diary{min-height:45vh;margin-top:12px;font-size:17px;line-height:1.65;p
 .daynav{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .dn{min-height:30px;width:30px;padding:0;border-radius:9px;font-size:18px;line-height:1;color:inherit;background:var(--st)}
 .dn.wide{width:auto;padding:0 10px;font-size:13px;font-weight:600}.dn:disabled{opacity:.3}
+.radd{margin-top:10px}.radd summary{font:600 15px 'Golos Text',sans-serif;color:var(--mute);min-height:40px}
 .btnl{display:inline-grid;place-items:center;border-radius:12px;cursor:pointer;font-weight:600}
 body.login nav.tabs{display:none}
 .foot{color:var(--mute);font-size:13px;margin:36px 0 24px}
@@ -382,7 +383,8 @@ function todayHTML(){
   const FU=S.tasks.filter(t=>t.s==='today'&&t.d>today()&&!t.pl).sort((a,b)=>a.d<b.d?-1:1);
   if(FU.length&&!PD)A+=`<details><summary>Запланировано · ${FU.length}</summary><div class="stack">${FU.map(t=>`<div class="item"><span class="tt">${esc(t.t)}<small><span>${human(t.d)}</span>${tag(proj(t.p))}${dots(t.w)}</small></span><button class="soft sm" data-a="totoday" data-id="${t.id}">Сегодня</button><button class="ic" data-a="edit" data-k="task" data-id="${t.id}" aria-label="Изменить">✎</button><button class="ic" data-a="tdel" data-id="${t.id}" aria-label="Удалить">✕</button></div>`).join('')}</div></details>`;
   if(S.routines.length)Z+=`<h2>Рутина <small>минимум засчитывается наполовину</small></h2><div class="stack">${S.routines.map(r=>{const v=L[r.id];return `<div class="item rt${v==='full'?' x':''}" draggable="true" data-drag="rt" data-id="${r.id}"><span class="grip" aria-hidden="true">⋮⋮</span><button class="chk${v==='full'?' on':v==='min'?' half':''}" data-a="rfull" data-id="${r.id}" aria-label="Сделано полностью"></button><span class="tt">${esc(r.t)}<small>${dots(r.w)}${r.min?' · минимум: '+esc(r.min):''}</small></span>${r.min?`<button class="mn${v==='min'?' on':''}" data-a="rmin" data-id="${r.id}">минимум</button>`:''}<button class="ic" data-a="edit" data-k="rt" data-id="${r.id}" aria-label="Изменить">✎</button></div>`}).join('')}</div>`;
-  else Z+=`<h2>Рутина</h2><p class="hint">Ежедневные дела добавляются во вкладке <a href="#projects">Проекты</a>.</p>`;
+  else Z+=`<h2>Рутина</h2><p class="hint">Пока пусто. Добавь то, что хочешь делать каждый день.</p>`;
+  if(!PD)Z+=`<details class="radd"${S.routines.length?'':' open'}><summary>+ Добавить в рутину</summary><form class="add" id="rf2"><div class="r"><input id="rt2" placeholder="Например: Спорт 40 минут" maxlength="80" required></div><div class="r"><input id="rm2" placeholder="Минимум (необязательно): 10 минут зарядки" maxlength="80"></div><div class="r">${seg('rw2')}<button class="pri">Добавить</button></div></form></details>`;
   const act=S.projects.filter(p=>p.on).map(p=>({p,n:nextStep(p.id),lag:(p.goal||0)-weekDone(p.id)})).filter(x=>x.n).sort((a,b)=>b.lag-a.lag);
   const en=day(today()).en,k=en?(en<=2?1:en<=3?2:3):null;
   if(act.length&&!PD)A+=`<h2>Взять из проектов <small>выбери 1–3</small></h2><div class="stack">${act.map(x=>`<div class="item"><span class="tt">${esc(x.n.t)}<small>${tag(x.p)}${dots(x.n.w)}${x.lag>0?' · на неделе ещё '+x.lag:''}</small></span><button class="soft sm" data-a="totoday" data-id="${x.n.id}">+ сегодня</button></div>`).join('')}</div>`;
@@ -702,6 +704,7 @@ document.addEventListener('submit',e=>{
   else if(f.id==='plf'){const v=$('#plt').value.trim();if(!v)return;const days=[...f.querySelectorAll('input[name=pld]:checked')].map(x=>+x.value);
     const pl={id:uid(),t:v,w:wOf(f,'plw'),start:today()};if(days.length){pl.r='week';pl.days=days}else{pl.r='n';pl.n=Math.max(1,Math.min(30,parseInt($('#pln').value)||1))}
     S.plans.push(pl);save();toast('Повтор: '+ruleText(pl))}
+  else if(f.id==='rf2'){const v=$('#rt2').value.trim();if(!v)return;S.routines.push({id:uid(),t:v,w:wOf(f,'rw2'),min:$('#rm2').value.trim()});save();toast('Добавлено в рутину');const d=document.querySelector('details.radd');if(d)d.open=true;const i=$('#rt2');if(i)i.focus()}
   else if(f.id==='rf'){const v=$('#rt').value.trim();if(!v)return;S.routines.push({id:uid(),t:v,w:wOf(f,'rw'),min:$('#rm').value.trim()});save()}
   else if(f.dataset.f==='sf'){const pid=f.dataset.id,v=f.elements.t.value.trim();if(!v)return;S.tasks.push({id:uid(),t:v,w:wOf(f,'sw-'+pid),p:pid,s:'later',d:'',done:'',o:maxO(pid)+1});save();const nf=document.querySelector(`form[data-id="${pid}"] input[name=t]`);if(nf)nf.focus()}
 });
