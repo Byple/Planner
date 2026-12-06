@@ -278,7 +278,7 @@ try{const r=localStorage.getItem(K);if(r)S=migrate(JSON.parse(r))}catch(e){}
 const SB_URL='https://pnukkzddmmjjnghumahg.supabase.co',SB_KEY='sb_publishable_DIRkmw4ROxm2M4UHypZCjg_ZzcR3esX';
 let sb=null,user=null,authReady=false;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 let cloud=false,writing=false,dirty=false,saveT=null,toastT=null,actx=null,lastMin='';
-const ui={otp:null,dm:null,vd:null,ie:null,wk:null,ed:null,h0:7,dk:null,dq:'',pick:null,undo:null,eedit:false,sel:null,skip:(()=>{try{return localStorage.getItem('planner-skip')==='1'}catch(e){return false}})()};
+const ui={lmode:'pw',otp:null,dm:null,vd:null,ie:null,wk:null,ed:null,h0:7,dk:null,dq:'',pick:null,undo:null,eedit:false,sel:null,skip:(()=>{try{return localStorage.getItem('planner-skip')==='1'}catch(e){return false}})()};
 
 const today=()=>dk();
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -485,7 +485,8 @@ function reviewHTML(){
   ${det}
   <p class="hint">Нажми на день, чтобы увидеть детали и заметку.</p>
   <h2>Данные</h2><div class="card">${user?`Вход: ${esc(user.email)}<br><span class="hint">${cloud?'Синхронизируется между устройствами':'Нет связи с базой, данные сохраняются локально'}</span>`:'Без входа: данные только в этом браузере'}
-  <div class="row">${user?'<button class="soft sm" data-a="logout">Выйти</button>':(sb?'<button class="soft sm" data-a="login">Войти</button>':'')}<button class="soft sm" data-a="export">Экспорт</button><label class="soft sm btnl">Импорт<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>
+  <div class="row">${user?'<button class="soft sm" data-a="logout">Выйти</button>':(sb?'<button class="soft sm" data-a="login">Войти</button>':'')}<button class="soft sm" data-a="export">Экспорт</button><label class="soft sm btnl">Импорт<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+  ${user?`<form id="spw" class="row" style="margin-top:12px"><input type="password" id="spw1" minlength="6" placeholder="Новый пароль для входа" autocomplete="new-password" style="flex:1 1 200px"><button class="soft sm">Задать пароль</button></form><p class="hint" id="spwmsg" style="margin:4px 0 0">Пароль нужен, чтобы входить в ярлыке на экране «Домой» без писем.</p>`:''}</div>
   <p class="foot">Дела и рутина считаются отдельно по баллам: лёгкая 1, средняя 2, сложная 3, минимум рутины — половина. Если дел нет, дела = 100%. Процент дня — среднее двух, минус половина разрыва сверх 30 пунктов. Раздельная статистика копится с 17 ноября 2026.</p></div>`;
 }
 
@@ -645,10 +646,12 @@ function diaryHTML(){
 }
 function loginHTML(){
   return `<div class="wrap" style="padding-top:12vh"><h1>Мой день</h1><p class="hint" style="font-size:17px">Войди по почте, чтобы планер синхронизировался между телефоном и компьютером. Пароль не нужен: придёт письмо со ссылкой для входа.</p>
-  ${ui.otp?`<form class="add" id="lc"><p class="hint" style="margin:0">Письмо отправлено на <b>${esc(ui.otp)}</b>. Введи код из письма — так вход сработает и в приложении на экране «Домой».</p>
+  ${ui.otp?`<form class="add" id="lc"><p class="hint" style="margin:0">Письмо отправлено на <b>${esc(ui.otp)}</b>. Нажми ссылку в письме или, если в нём есть код, введи его здесь.</p>
   <div class="r"><input id="lcode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" required placeholder="Код из письма" style="font:700 22px var(--hd);letter-spacing:.2em;text-align:center"><button class="pri">Войти</button></div>
   <button type="button" class="sm" data-a="otpback" style="color:var(--mute);justify-self:start">Другая почта / отправить заново</button></form>`
-  :`<form class="add" id="lf"><div class="r"><input type="email" id="le" required placeholder="Твоя почта" autocomplete="email"><button class="pri">Получить код</button></div></form>`}
+  :ui.lmode==='mail'?`<form class="add" id="lf"><div class="r"><input type="email" id="le" required placeholder="Твоя почта" autocomplete="email"><button class="pri">Получить письмо</button></div></form><button class="sm" data-a="lmode" data-m="pw" style="color:var(--mute)">Войти по паролю</button>`
+  :`<form class="add" id="lp"><div class="r"><input type="email" id="lpe" required placeholder="Почта" autocomplete="username"></div><div class="r"><input type="password" id="lpp" required minlength="6" placeholder="Пароль" autocomplete="current-password"><button class="pri">Войти</button></div></form>
+  <button class="sm" data-a="lmode" data-m="mail" style="color:var(--mute)">Нет пароля? Войти по письму</button>`}
   <p class="hint" id="lmsg" role="status"></p><button class="sm" data-a="skip" style="color:var(--mute)">Продолжить без входа</button></div>`;
 }
 function render(){
@@ -682,6 +685,7 @@ document.addEventListener('click',e=>{
   else if(a==='rmin'&&r){L[r.id]=L[r.id]==='min'?undefined:'min';if(!L[r.id])delete L[r.id];else toast('Минимум засчитан. Это тоже победа');save()}
   else if(a==='en'){day(today()).en=+b.dataset.n;ui.eedit=false;save()}
   else if(a==='eedit'){ui.eedit=true;render()}
+  else if(a==='lmode'){ui.lmode=b.dataset.m;ui.otp=null;render()}
   else if(a==='otpback'){ui.otp=null;render()}
   else if(a==='skip'){ui.skip=true;try{localStorage.setItem('planner-skip','1')}catch(e){}render()}
   else if(a==='login'){ui.skip=false;try{localStorage.removeItem('planner-skip')}catch(e){}render()}
@@ -740,6 +744,10 @@ document.addEventListener('change',e=>{const s=e.target;if(s.dataset.c==='mv'&&s
 const wOf=(f,n)=>+((f.querySelector(`input[name="${n}"]:checked`)||{}).value||2);
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
+  if(f.id==='lp'){const m=$('#lmsg');m.textContent='Вхожу…';
+    sb.auth.signInWithPassword({email:$('#lpe').value.trim(),password:$('#lpp').value}).then(({error})=>{m.textContent=error?(/invalid/i.test(error.message)?'Неверная почта или пароль. Если пароля ещё нет, задай его на компьютере: Итоги → Данные.':'Не получилось: '+error.message):''});return}
+  if(f.id==='spw'){const p=$('#spw1').value,m=$('#spwmsg');if(p.length<6){m.textContent='Минимум 6 символов';return}m.textContent='Сохраняю…';
+    sb.auth.updateUser({password:p}).then(({error})=>{const m=$('#spwmsg')||{};m.textContent=error?'Не получилось: '+error.message:'Пароль задан. Теперь в ярлыке на телефоне входи по почте и паролю.';if(!error)$('#spw1').value=''});return}
   if(f.id==='lc'){const code=$('#lcode').value.replace(/\D/g,''),m=$('#lmsg');if(!code)return;m.textContent='Проверяю…';
     sb.auth.verifyOtp({email:ui.otp,token:code,type:'email'}).then(({error})=>{if(error){m.textContent=/expired|invalid/i.test(error.message)?'Код неверный или устарел. Проверь письмо или отправь новый.':'Не получилось: '+error.message;return}ui.otp=null});return}
   if(f.id==='lf'){const em=$('#le').value.trim(),m=$('#lmsg');if(!em||!sb)return;m.textContent='Отправляю…';
