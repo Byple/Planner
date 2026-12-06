@@ -214,6 +214,19 @@ textarea.diary{min-height:45vh;margin-top:12px;font-size:17px;line-height:1.65;p
 .ddone{margin:10px 0 0;background:var(--card);border-radius:14px;padding:4px 14px;box-shadow:var(--shadow)}
 .ddone summary{font:600 15px 'Golos Text',sans-serif;min-height:40px}.ddone ul{margin:0 0 10px;padding-left:20px;display:grid;gap:3px}
 @media(min-width:1000px){.djour{grid-template-columns:minmax(300px,380px) minmax(0,1fr);align-items:start}}
+@media(max-width:600px){
+  /* cards with text buttons: text + icon buttons on the first line, text buttons on a second line */
+  .item:has(> .soft),.item:has(> select){flex-wrap:wrap;row-gap:6px;padding-bottom:10px}
+  .item:has(> .soft) > .tt,.item:has(> select) > .tt{flex:1 1 0;order:1}
+  .item:has(> .soft) > .chk,.item:has(> select) > .chk,.item:has(> .soft) > .grip{order:0}
+  .item:has(> .soft) > .ic,.item:has(> select) > .ic{order:2}
+  .item:has(> .soft)::after,.item:has(> select)::after{content:'';order:3;flex-basis:100%;height:0}
+  .item:has(> .soft) > .soft,.item:has(> select) > .soft,.item > select{order:4}
+  .item:has(> .soft) > .soft:first-of-type,.item:has(> select) > .soft:first-of-type{margin-left:auto}
+  .item > select{max-width:150px;min-height:38px;font-size:14px}
+  .daynav{flex-wrap:nowrap}.daynav span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+  .ph h3{flex-basis:100%}
+}
 .btnl{display:inline-grid;place-items:center;border-radius:12px;cursor:pointer;font-weight:600}
 body.login nav.tabs{display:none}
 .foot{color:var(--mute);font-size:13px;margin:36px 0 24px}
