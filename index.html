@@ -120,11 +120,16 @@ summary{font:700 17px/1.25 var(--hd);cursor:pointer;min-height:44px;display:flex
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
 .stats div{background:var(--card);border-radius:16px;padding:12px;box-shadow:var(--shadow)}
 .stats b{display:block;font:700 22px/1.1 var(--hd)}.stats span{font-size:13px;color:var(--mute)}
-.year{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px}
-.mo b{display:block;font-size:13px;font-weight:600;margin-bottom:4px;text-transform:capitalize}
-.mo .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
-.mo i,.mo button{aspect-ratio:1;border-radius:4px;min-height:0;padding:0;display:block;width:100%}
-.mo button{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.year{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.mo{background:var(--card);border-radius:16px;padding:12px;box-shadow:var(--shadow)}
+.mo b{display:block;font:700 14px var(--hd);margin:2px 2px 8px;text-transform:capitalize}
+.mo .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mo i,.mo button{aspect-ratio:1;border-radius:7px;min-height:0;padding:0;display:grid;place-items:center;width:100%;font:700 11px var(--hd);color:#26211d;font-style:normal}
+.mo i.fut{color:var(--mute);opacity:.35;font-weight:500}
+.mo button.l0{color:light-dark(#fff,#f1ebe3)}
+.mo button{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--mute);font-weight:500}
+.mo button.l0,.mo button.l1,.mo button.l2,.mo button.l3,.mo button.l4{box-shadow:none;font-weight:700}
+.mo button.l1,.mo button.l2,.mo button.l3,.mo button.l4{color:#26211d}
 .mo button.t{box-shadow:0 0 0 1.5px var(--ink)}
 .mo button.t{box-shadow:0 0 0 1.5px var(--ink)}
 .mo button.sel{box-shadow:0 0 0 2px var(--acc)}
@@ -212,7 +217,7 @@ textarea.diary{min-height:45vh;margin-top:12px;font-size:17px;line-height:1.65;p
 .dstar{color:var(--mute);border:1.5px solid var(--line);margin-left:6px;min-height:34px}
 .dstar.on{color:#2b2622;background:#f5c84a;border-color:#f5c84a}
 .dentry.fav b{color:light-dark(#9a6a00,#f5c84a)}
-.mo button.note{position:relative;overflow:hidden}.mo button.note::after{content:'';position:absolute;top:0;right:0;width:11px;height:11px;background:linear-gradient(225deg,var(--bg) 50%,light-dark(rgba(0,0,0,.35),rgba(255,255,255,.85)) 50%);border-bottom-left-radius:3px}
+.mo button.note{position:relative;overflow:hidden}.mo button.note::after{content:'';position:absolute;top:0;right:0;width:11px;height:11px;background:linear-gradient(225deg,var(--card) 50%,light-dark(rgba(0,0,0,.35),rgba(255,255,255,.85)) 50%);border-bottom-left-radius:3px}
 .dtitle{font:700 17px/1.3 var(--hd);padding:0 4px}
 .dstat{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0 4px;color:var(--mute);font-size:14px}
 .dpill{display:inline-block;padding:3px 12px;border-radius:99px;font:700 15px var(--hd);color:#26211d}.dpill.l0{color:#fff}
@@ -238,7 +243,7 @@ body.login nav.tabs{display:none}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:16px;display:flex;gap:10px;align-items:center;max-width:calc(100% - 32px);z-index:9;font-size:15px;font-weight:500}
 .toast[hidden]{display:none}.toast button{color:var(--acc)}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){.ring{width:112px;height:112px}.ring b{font-size:19px}.year{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.ring{width:112px;height:112px}.ring b{font-size:19px}.year{grid-template-columns:1fr}}
 summary small{font:500 14px 'Golos Text',sans-serif;color:var(--mute);margin-left:10px}
 .brand{display:none}
 @media(min-width:1000px){
@@ -483,8 +488,8 @@ function reviewHTML(){
   for(let i=0;i<12;i++){const f=new Date(now.getFullYear(),now.getMonth()-i,1),n=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();
     let g='<i></i>'.repeat((f.getDay()+6)%7);
     for(let dd2=1;dd2<=n;dd2++){const kk=dk(new Date(f.getFullYear(),f.getMonth(),dd2));
-      if(kk>k){g+='<i></i>';continue}
-      const v=met(kk,ym);g+=`<button class="${lvl(v)}${hasNote(kk)?' note':''}${isStar(kk)?' star':''}${kk===k?' t':''}${ui.sel===kk?' sel':''}" data-a="dsel" data-k="${kk}" aria-label="${kk}${v===null?'':': '+v+'%'}"></button>`}
+      if(kk>k){g+=`<i class="fut">${+kk.slice(8)}</i>`;continue}
+      const v=met(kk,ym);g+=`<button class="${lvl(v)}${hasNote(kk)?' note':''}${isStar(kk)?' star':''}${kk===k?' t':''}${ui.sel===kk?' sel':''}" data-a="dsel" data-k="${kk}" aria-label="${kk}${v===null?'':': '+v+'%'}">${+kk.slice(8)}</button>`}
     months+=`<div class="mo"><b>${f.toLocaleDateString('ru-RU',{month:'long'})}${f.getMonth()===11||i===0?' '+f.getFullYear():''}</b><div class="g">${g}</div></div>`}
   let det='';
   if(ui.sel){const x=S.days[ui.sel]||{},v=pct(ui.sel),dl=new Date(ui.sel+'T12:00').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
