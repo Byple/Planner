@@ -278,7 +278,7 @@ try{const r=localStorage.getItem(K);if(r)S=migrate(JSON.parse(r))}catch(e){}
 const SB_URL='https://pnukkzddmmjjnghumahg.supabase.co',SB_KEY='sb_publishable_DIRkmw4ROxm2M4UHypZCjg_ZzcR3esX';
 let sb=null,user=null,authReady=false;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 let cloud=false,writing=false,dirty=false,saveT=null,toastT=null,actx=null,lastMin='';
-const ui={dm:null,vd:null,ie:null,wk:null,ed:null,h0:7,dk:null,dq:'',pick:null,undo:null,eedit:false,sel:null,skip:(()=>{try{return localStorage.getItem('planner-skip')==='1'}catch(e){return false}})()};
+const ui={otp:null,dm:null,vd:null,ie:null,wk:null,ed:null,h0:7,dk:null,dq:'',pick:null,undo:null,eedit:false,sel:null,skip:(()=>{try{return localStorage.getItem('planner-skip')==='1'}catch(e){return false}})()};
 
 const today=()=>dk();
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -645,7 +645,10 @@ function diaryHTML(){
 }
 function loginHTML(){
   return `<div class="wrap" style="padding-top:12vh"><h1>Мой день</h1><p class="hint" style="font-size:17px">Войди по почте, чтобы планер синхронизировался между телефоном и компьютером. Пароль не нужен: придёт письмо со ссылкой для входа.</p>
-  <form class="add" id="lf"><div class="r"><input type="email" id="le" required placeholder="Твоя почта" autocomplete="email"><button class="pri">Получить ссылку</button></div></form>
+  ${ui.otp?`<form class="add" id="lc"><p class="hint" style="margin:0">Письмо отправлено на <b>${esc(ui.otp)}</b>. Введи код из письма — так вход сработает и в приложении на экране «Домой».</p>
+  <div class="r"><input id="lcode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" required placeholder="Код из письма" style="font:700 22px var(--hd);letter-spacing:.2em;text-align:center"><button class="pri">Войти</button></div>
+  <button type="button" class="sm" data-a="otpback" style="color:var(--mute);justify-self:start">Другая почта / отправить заново</button></form>`
+  :`<form class="add" id="lf"><div class="r"><input type="email" id="le" required placeholder="Твоя почта" autocomplete="email"><button class="pri">Получить код</button></div></form>`}
   <p class="hint" id="lmsg" role="status"></p><button class="sm" data-a="skip" style="color:var(--mute)">Продолжить без входа</button></div>`;
 }
 function render(){
@@ -679,6 +682,7 @@ document.addEventListener('click',e=>{
   else if(a==='rmin'&&r){L[r.id]=L[r.id]==='min'?undefined:'min';if(!L[r.id])delete L[r.id];else toast('Минимум засчитан. Это тоже победа');save()}
   else if(a==='en'){day(today()).en=+b.dataset.n;ui.eedit=false;save()}
   else if(a==='eedit'){ui.eedit=true;render()}
+  else if(a==='otpback'){ui.otp=null;render()}
   else if(a==='skip'){ui.skip=true;try{localStorage.setItem('planner-skip','1')}catch(e){}render()}
   else if(a==='login'){ui.skip=false;try{localStorage.removeItem('planner-skip')}catch(e){}render()}
   else if(a==='logout'&&sb){sb.auth.signOut()}
@@ -736,8 +740,10 @@ document.addEventListener('change',e=>{const s=e.target;if(s.dataset.c==='mv'&&s
 const wOf=(f,n)=>+((f.querySelector(`input[name="${n}"]:checked`)||{}).value||2);
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
+  if(f.id==='lc'){const code=$('#lcode').value.replace(/\D/g,''),m=$('#lmsg');if(!code)return;m.textContent='Проверяю…';
+    sb.auth.verifyOtp({email:ui.otp,token:code,type:'email'}).then(({error})=>{if(error){m.textContent=/expired|invalid/i.test(error.message)?'Код неверный или устарел. Проверь письмо или отправь новый.':'Не получилось: '+error.message;return}ui.otp=null});return}
   if(f.id==='lf'){const em=$('#le').value.trim(),m=$('#lmsg');if(!em||!sb)return;m.textContent='Отправляю…';
-    sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}}).then(({error})=>{m.textContent=error?'Не получилось: '+error.message:'Готово! Открой письмо на этом устройстве и нажми на ссылку.'});return}
+    sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}}).then(({error})=>{if(error){m.textContent='Не получилось: '+error.message;return}ui.otp=em;render();const c=$('#lcode');if(c)c.focus()});return}
   if(f.id==='ief'&&ui.ie){const M=ui.ie,v=$('#iet').value.trim();if(!v)return;
     if(M.k==='task'){const t=S.tasks.find(x=>x.id===M.id);t.t=v;t.w=wOf(f,'iew');const np=$('#iep').value||null;if(np!==t.p){t.p=np;if(np&&t.s==='inbox'){t.s='later';t.o=maxO(np)+1}}const dd=$('#ied');if(dd&&dd.value)t.d=dd.value<today()?today():dd.value}
     else if(M.k==='proj'){const p=S.projects.find(x=>x.id===M.id);p.t=v;const c=f.querySelector('input[name=iec]:checked');if(c)p.c=+c.value}
