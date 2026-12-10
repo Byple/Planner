@@ -165,7 +165,7 @@ textarea.diary{min-height:45vh;margin-top:12px;font-size:17px;line-height:1.65;p
 .cg-ad{border-left:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;display:grid;gap:3px;align-content:start;min-height:32px}
 .adc{font-size:12px;font-weight:500;background:var(--plumsoft);color:var(--plum);border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .adc.x{opacity:.5;text-decoration:line-through}
-.calbody{max-height:calc(100vh - 290px);min-height:360px;overflow:auto}
+.calbody{max-height:calc(100vh - 230px);min-height:360px;overflow:auto}
 .hrs{position:relative}.hrs span{position:absolute;right:8px;transform:translateY(-50%);font-size:11px;color:var(--mute)}.hrs span:first-child{transform:none;top:2px!important}
 .cg-col{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px);cursor:copy}
 .cg-col.t{background-color:color-mix(in srgb,var(--plum) 5%,transparent)}
@@ -554,8 +554,7 @@ function calHTML(){
   const title=f1.getMonth()===f7.getMonth()?f1.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}):f1.toLocaleDateString('ru-RU',{month:'short'})+' – '+f7.toLocaleDateString('ru-RU',{month:'short',year:'numeric'});
   const allday=k=>{const T=S.tasks.filter(t=>t.d===k&&!t.pl&&(t.s==='today'||t.s==='done')),P=(S.plans||[]).filter(pl=>planHits(pl,k));
     return [...T.map(t=>`<span class="adc${t.s==='done'?' x':''}" title="${esc(t.t)}">${esc(t.t)}</span>`),...P.map(pl=>`<span class="adc" title="${esc(pl.t)}">↻ ${esc(pl.t)}</span>`)].join('')};
-  let g=`<div class="calgrid"><div class="cg-gut"></div>${days.map((k,i)=>{const d=new Date(k+'T12:00');return `<div class="cg-head${k===k0?' t':''}"><span>${DN[i]}</span><b>${d.getDate()}</b></div>`}).join('')}
-  <div class="cg-gut ad">весь день</div>${days.map(k=>`<div class="cg-ad">${allday(k)}</div>`).join('')}</div>
+  let g=`<div class="calgrid"><div class="cg-gut"></div>${days.map((k,i)=>{const d=new Date(k+'T12:00');return `<div class="cg-head${k===k0?' t':''}"><span>${DN[i]}</span><b>${d.getDate()}</b></div>`}).join('')}</div>
   <div class="calbody" id="calbody"><div class="calgrid" style="height:${H*HPX}px">
   <div class="cg-gut hrs">${[...Array(H)].map((_,i)=>`<span style="top:${i*HPX}px">${pad(h0+i)}:00</span>`).join('')}</div>`;
   days.forEach(k=>{
@@ -567,7 +566,7 @@ function calHTML(){
   g+='</div></div>';
   return `<div class="wrap calwrap"><div class="calbar"><h2 style="margin:0">${(title.charAt(0).toUpperCase()+title.slice(1)).replace(/\s?г\.$/,'')}</h2>
   <div class="row" style="margin:0"><button class="ic" data-a="wprev" aria-label="Предыдущая неделя" style="font-size:22px;color:var(--ink)">‹</button><button class="soft sm" data-a="wtoday">Сегодня</button><button class="ic" data-a="wnext" aria-label="Следующая неделя" style="font-size:22px;color:var(--ink)">›</button><button class="pri sm" data-a="evnew">+ Событие</button></div></div>
-  <div class="cal">${g}</div><p class="hint">Нажми на пустое место в сетке, чтобы добавить событие на это время, или на событие, чтобы изменить его.</p></div>`;
+  <div class="cal">${g}</div><p class="hint">Нажми на пустое место, чтобы добавить событие, или на событие, чтобы изменить его. Дела без времени — на вкладке «Сегодня».</p></div>`;
 }
 function openEd(e,k){
   ui.ed={id:e.id||null,c:e.c||0,t:e.t||'',d:e.d,a:e.a,b:e.b||addMin(e.a,60),k:k||e.d,
