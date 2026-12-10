@@ -331,7 +331,7 @@ function materialize(){
   const k=today(),n0=S.tasks.length,seen=new Set();
   S.tasks=S.tasks.filter(t=>{if(!t.pl)return true;const key=t.pl+'|'+t.d;if(seen.has(key))return false;seen.add(key);return true});
   let ch=S.tasks.length!==n0;
-  (S.plans||[]).forEach(pl=>{if(planHits(pl,k)&&!seen.has(pl.id+'|'+k)){S.tasks.push({id:uid(),t:pl.t,w:pl.w,p:pl.p||null,s:'today',d:k,done:'',o:0,pl:pl.id});ch=true}});
+  (S.plans||[]).forEach(pl=>{if(planHits(pl,k)&&!seen.has(pl.id+'|'+k)){S.tasks.push({id:uid(),_n:Date.now(),t:pl.t,w:pl.w,p:pl.p||null,s:'today',d:k,done:'',o:0,pl:pl.id});ch=true}});
   return ch;
 }
 const steps=pid=>S.tasks.filter(t=>t.p===pid&&t.s!=='inbox').sort((a,b)=>a.o-b.o);
@@ -364,13 +364,35 @@ function save(draw=true){
   S.updated=Date.now();try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
   dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,700);if(draw)render();
 }
+/* base = cloud version this device last synced with. A device may only write over the cloud
+   if the cloud is still at that version; otherwise it first takes the newer cloud data and merges. */
+let base=0;try{base=+localStorage.getItem('planner-base')||0}catch(e){}
+const setBase=v=>{base=v||0;try{localStorage.setItem('planner-base',String(base))}catch(e){}};
 async function flush(){
-  if(!sb||!user||writing||!dirty)return;
+  if(!sb||!user||writing||!dirty||!pulled)return;
   writing=true;dirty=false;
   let err=null;
-  try{const r=await sb.from('planner_state').upsert({user_id:user.id,state:JSON.parse(JSON.stringify(S)),updated_at:new Date().toISOString()});err=r.error}catch(e){err=e}
+  try{
+    const chk=await sb.from('planner_state').select('state->updated').eq('user_id',user.id).maybeSingle();
+    if(chk.error)throw chk.error;
+    const cu=chk.data?+(chk.data.updated||0):0;
+    if(cu>base){writing=false;dirty=true;await pull();return}
+    const snap=JSON.parse(JSON.stringify(S));
+    const r=await sb.from('planner_state').upsert({user_id:user.id,state:snap,updated_at:new Date().toISOString()});err=r.error;
+    if(!err)setBase(snap.updated);
+  }catch(e){err=e}
   writing=false;
   if(err){dirty=true;cloud=false;setTimeout(flush,5000)}else{cloud=true;if(dirty)flush()}
+}
+/* merge: start from the newer cloud data, keep what only this device has (notes, day records, routine ticks, new items) */
+function mergeInto(cs,loc){
+  const m=migrate(JSON.parse(JSON.stringify(cs)));
+  for(const k in (loc.days||{})){const a=m.days[k],b=loc.days[k];if(!a){m.days[k]=b;continue}
+    if(b.note&&(!a.note||b.note.length>a.note.length))a.note=b.note;if(b.star&&!a.star)a.star=b.star;}
+  for(const k in (loc.rlog||{})){m.rlog[k]=Object.assign({},loc.rlog[k],m.rlog[k]||{})}
+  ['tasks','events','projects','routines','plans'].forEach(key=>{const ids=new Set((m[key]||[]).map(x=>x.id));
+    (loc[key]||[]).forEach(x=>{if(!ids.has(x.id)&&(x._n||0)>(cs.updated||0))m[key].push(x)})});
+  m.updated=Date.now();return m;
 }
 function toast(msg,undo){
   const t=$('#toast');t.innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button data-a="undo">Вернуть</button>':'');t.hidden=false;
@@ -576,8 +598,8 @@ function importHTML(){
 function applyImport(){
   const I=ui.imp;let n=0;
   I.events.forEach(e=>{const same=S.events.find(x=>x.t===e.t&&x.a===e.a&&x.b===e.b&&(x.d===e.d||(x.rep&&e.rep&&JSON.stringify(x.rep)===JSON.stringify(e.rep))));
-    if(!same){S.events.push({id:uid(),t:String(e.t).slice(0,120),c:+e.c||0,d:e.d,a:e.a,b:e.b,rep:e.rep||null,ex:[],done:{}});n++}});
-  I.tasks.forEach(t=>{const d=t.d&&t.d>today()?t.d:today();if(!S.tasks.some(x=>x.t===t.t&&x.d===d&&x.s!=='inbox')){S.tasks.push({id:uid(),t:String(t.t).slice(0,160),w:+t.w||2,p:null,s:'today',d,done:'',o:0});n++}});
+    if(!same){S.events.push({id:uid(),_n:Date.now(),t:String(e.t).slice(0,120),c:+e.c||0,d:e.d,a:e.a,b:e.b,rep:e.rep||null,ex:[],done:{}});n++}});
+  I.tasks.forEach(t=>{const d=t.d&&t.d>today()?t.d:today();if(!S.tasks.some(x=>x.t===t.t&&x.d===d&&x.s!=='inbox')){S.tasks.push({id:uid(),_n:Date.now(),t:String(t.t).slice(0,160),w:+t.w||2,p:null,s:'today',d,done:'',o:0});n++}});
   ui.imp=null;save();toast(n?'Добавлено: '+n:'Всё уже было в планере');
 }
 function itemEdHTML(){
@@ -794,18 +816,18 @@ document.addEventListener('submit',e=>{
     let rep=null;if(E.r==='day')rep={r:'week',days:[0,1,2,3,4,5,6]};else if(E.r==='week'){if(!E.days.length){toast('Выбери хотя бы один день');return}rep={r:'week',days:E.days.sort()}}else if(E.r==='n')rep={r:'n',n:E.n};
     if(rep&&E.until)rep.until=E.until;
     const ex=E.id&&S.events.find(x=>x.id===E.id);
-    if(ex)Object.assign(ex,{t:E.t.trim(),c:E.c||0,d:E.d,a:E.a,b:E.b,rep});else S.events.push({id:uid(),t:E.t.trim(),c:E.c||0,d:E.d,a:E.a,b:E.b,rep,ex:[],done:{}});
+    if(ex)Object.assign(ex,{t:E.t.trim(),c:E.c||0,d:E.d,a:E.a,b:E.b,rep});else S.events.push({id:uid(),_n:Date.now(),t:E.t.trim(),c:E.c||0,d:E.d,a:E.a,b:E.b,rep,ex:[],done:{}});
     ui.ed=null;save();toast(rep?'Сохранено · ↻ '+repText(rep):'Сохранено');return}
-  if(f.id==='tf'){const v=$('#tt').value.trim();if(!v)return;let dd=($('#td')||{}).value||today();if(dd<today())dd=today();S.tasks.push({id:uid(),t:v,w:wOf(f,'tw'),p:null,s:'today',d:dd,done:'',o:0,ot:Math.max(-1,...S.tasks.filter(x=>x.ot!=null).map(x=>x.ot))+1});save();if(dd>today())toast('Запланировано: '+human(dd));$('#tt').focus()}
-  else if(f.id==='bf'){const a=$('#ba').value,b=$('#bb').value,v=$('#bt').value.trim();if(!a||!b||!v)return;if(b<=a){toast('Конец должен быть позже начала');return}S.events.push({id:uid(),d:today(),a,b,t:v,rep:null,ex:[],done:{}});save();const d=document.querySelector('details.tl');if(d)d.open=true}
-  else if(f.id==='inf'){const L=$('#int').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!L.length)return;L.forEach(v=>S.tasks.push({id:uid(),t:v.slice(0,200),w:1,p:null,s:'inbox',d:'',done:'',o:0}));save();toast(L.length===1?'Выгружено':'Выгружено: '+L.length);$('#int').focus()}
-  else if(f.id==='pf'){const v=$('#pt').value.trim();if(!v)return;const used=S.projects.map(p=>p.c);let c=0;while(used.includes(c)&&c<PAL.length)c++;S.projects.push({id:uid(),t:v,c:c%PAL.length,on:S.projects.filter(p=>p.on).length<4,goal:2});save()}
+  if(f.id==='tf'){const v=$('#tt').value.trim();if(!v)return;let dd=($('#td')||{}).value||today();if(dd<today())dd=today();S.tasks.push({id:uid(),_n:Date.now(),t:v,w:wOf(f,'tw'),p:null,s:'today',d:dd,done:'',o:0,ot:Math.max(-1,...S.tasks.filter(x=>x.ot!=null).map(x=>x.ot))+1});save();if(dd>today())toast('Запланировано: '+human(dd));$('#tt').focus()}
+  else if(f.id==='bf'){const a=$('#ba').value,b=$('#bb').value,v=$('#bt').value.trim();if(!a||!b||!v)return;if(b<=a){toast('Конец должен быть позже начала');return}S.events.push({id:uid(),_n:Date.now(),d:today(),a,b,t:v,rep:null,ex:[],done:{}});save();const d=document.querySelector('details.tl');if(d)d.open=true}
+  else if(f.id==='inf'){const L=$('#int').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!L.length)return;L.forEach(v=>S.tasks.push({id:uid(),_n:Date.now(),t:v.slice(0,200),w:1,p:null,s:'inbox',d:'',done:'',o:0}));save();toast(L.length===1?'Выгружено':'Выгружено: '+L.length);$('#int').focus()}
+  else if(f.id==='pf'){const v=$('#pt').value.trim();if(!v)return;const used=S.projects.map(p=>p.c);let c=0;while(used.includes(c)&&c<PAL.length)c++;S.projects.push({id:uid(),_n:Date.now(),t:v,c:c%PAL.length,on:S.projects.filter(p=>p.on).length<4,goal:2});save()}
   else if(f.id==='plf'){const v=$('#plt').value.trim();if(!v)return;const days=[...f.querySelectorAll('input[name=pld]:checked')].map(x=>+x.value);
-    const pl={id:uid(),t:v,w:wOf(f,'plw'),start:today()};if(days.length){pl.r='week';pl.days=days}else{pl.r='n';pl.n=Math.max(1,Math.min(30,parseInt($('#pln').value)||1))}
+    const pl={id:uid(),_n:Date.now(),t:v,w:wOf(f,'plw'),start:today()};if(days.length){pl.r='week';pl.days=days}else{pl.r='n';pl.n=Math.max(1,Math.min(30,parseInt($('#pln').value)||1))}
     S.plans.push(pl);save();toast('Повтор: '+ruleText(pl))}
-  else if(f.id==='rf2'){const v=$('#rt2').value.trim();if(!v)return;S.routines.push({id:uid(),t:v,w:wOf(f,'rw2'),min:$('#rm2').value.trim()});save();toast('Добавлено в рутину');const d=document.querySelector('details.radd');if(d)d.open=true;const i=$('#rt2');if(i)i.focus()}
-  else if(f.id==='rf'){const v=$('#rt').value.trim();if(!v)return;S.routines.push({id:uid(),t:v,w:wOf(f,'rw'),min:$('#rm').value.trim()});save()}
-  else if(f.dataset.f==='sf'){const pid=f.dataset.id,v=f.elements.t.value.trim();if(!v)return;S.tasks.push({id:uid(),t:v,w:wOf(f,'sw-'+pid),p:pid,s:'later',d:'',done:'',o:maxO(pid)+1});save();const nf=document.querySelector(`form[data-id="${pid}"] input[name=t]`);if(nf)nf.focus()}
+  else if(f.id==='rf2'){const v=$('#rt2').value.trim();if(!v)return;S.routines.push({id:uid(),_n:Date.now(),t:v,w:wOf(f,'rw2'),min:$('#rm2').value.trim()});save();toast('Добавлено в рутину');const d=document.querySelector('details.radd');if(d)d.open=true;const i=$('#rt2');if(i)i.focus()}
+  else if(f.id==='rf'){const v=$('#rt').value.trim();if(!v)return;S.routines.push({id:uid(),_n:Date.now(),t:v,w:wOf(f,'rw'),min:$('#rm').value.trim()});save()}
+  else if(f.dataset.f==='sf'){const pid=f.dataset.id,v=f.elements.t.value.trim();if(!v)return;S.tasks.push({id:uid(),_n:Date.now(),t:v,w:wOf(f,'sw-'+pid),p:pid,s:'later',d:'',done:'',o:maxO(pid)+1});save();const nf=document.querySelector(`form[data-id="${pid}"] input[name=t]`);if(nf)nf.focus()}
 });
 let noteT=null;
 document.addEventListener('input',e=>{
@@ -858,12 +880,16 @@ async function pull(){
   /* local data that belongs to nobody (used without login) or to another account never overwrites the cloud */
   let owner=null;try{owner=localStorage.getItem('planner-owner')}catch(e){}
   const foreign=owner!==user.id;try{localStorage.setItem('planner-owner',user.id)}catch(e){}
-  if(cs&&foreign){S=migrate(cs);dirty=false;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}render();return}
-  if(cs&&(cs.updated||0)>(S.updated||0)&&!dirty&&!writing){
-    S=migrate(cs);try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
-    const busy=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!busy)render();
-  }else if(!cs||(S.updated||0)>(cs.updated||0)){S.updated=Math.max(S.updated||0,Date.now());dirty=true;flush();render()}
-  else render();
+  if(cs&&(foreign||!base)){S=migrate(cs);dirty=false;setBase(cs.updated||0);try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}render();return}
+  const cu=cs?(cs.updated||0):0,busy=()=>document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if(cs&&cu>base){
+    /* cloud changed since this device last synced: take it; if this device also changed something, merge it in */
+    const localChanged=(S.updated||0)>base&&base>0;
+    S=localChanged?mergeInto(cs,S):migrate(cs);setBase(cu);try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
+    if(localChanged){dirty=true;flush()}else dirty=false;
+    if(!busy())render();return}
+  if(!cs||(S.updated||0)>cu){S.updated=Math.max(S.updated||0,Date.now());dirty=true;flush();render()}
+  else if(!busy())render();
 }
 if(sb){
   sb.auth.onAuthStateChange((ev,session)=>{
