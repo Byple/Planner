@@ -212,6 +212,8 @@ textarea.diary{min-height:45vh;margin-top:12px;font-size:17px;line-height:1.65;p
 .dc.t:not(.sel){text-decoration:underline;text-underline-offset:3px}
 .dc.hit{box-shadow:0 0 0 3px var(--acc)}
 .dsum{margin:12px 0 0}
+.dc.dr{background:light-dark(#4a4a8f,#5b5fc7);color:#fff}.dc.drn{background:light-dark(#9b3b5a,#b5506f)}.dc.drl{background:light-dark(#1c8f84,#2aa99c)}
+.dentry.dream b{color:light-dark(#4a4a8f,#a9acff)}.dentry.dream span{display:block;margin:2px 0 0}
 .dc.star::after,.mo button.star::after{background:linear-gradient(225deg,var(--card) 50%,#f5b301 50%)!important}
 .dc.star::after{width:19px;height:19px}
 .dstar{color:var(--mute);border:1.5px solid var(--line);margin-left:6px;min-height:34px}
@@ -285,7 +287,7 @@ const pad=n=>String(n).padStart(2,'0');
 const dk=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const blank=()=>({v:2,tasks:[],blocks:[],events:[],projects:[],routines:[],plans:[],rlog:{},days:{},focus:null,updated:0});
+const blank=()=>({v:2,tasks:[],blocks:[],events:[],projects:[],routines:[],plans:[],rlog:{},days:{},dreams:{},focus:null,updated:0});
 function migrate(o){
   const s=Object.assign(blank(),o||{});
   if(s.blocks&&s.blocks.length){s.blocks.forEach(b=>s.events.push({id:b.id,t:b.t,d:b.d,a:b.a,b:b.b,rep:null,ex:[],done:b.x?{[b.d]:1}:{}}));s.blocks=[]}
@@ -301,7 +303,7 @@ try{const r=localStorage.getItem(K);if(r)S=migrate(JSON.parse(r))}catch(e){}
 const SB_URL='https://pnukkzddmmjjnghumahg.supabase.co',SB_KEY='sb_publishable_DIRkmw4ROxm2M4UHypZCjg_ZzcR3esX';
 let sb=null,user=null,authReady=false;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 let cloud=false,writing=false,dirty=false,saveT=null,toastT=null,actx=null,lastMin='';
-const ui={dfav:false,lmode:'pw',otp:null,dm:null,vd:null,ie:null,wk:null,ed:null,h0:7,dk:null,dq:'',pick:null,undo:null,eedit:false,sel:null,skip:(()=>{try{return localStorage.getItem('planner-skip')==='1'}catch(e){return false}})()};
+const ui={dmode:'diary',dfav:false,lmode:'pw',otp:null,dm:null,vd:null,ie:null,wk:null,ed:null,h0:7,dk:null,dq:'',pick:null,undo:null,eedit:false,sel:null,skip:(()=>{try{return localStorage.getItem('planner-skip')==='1'}catch(e){return false}})()};
 
 const today=()=>dk();
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -390,6 +392,7 @@ function mergeInto(cs,loc){
   for(const k in (loc.days||{})){const a=m.days[k],b=loc.days[k];if(!a){m.days[k]=b;continue}
     if(b.note&&(!a.note||b.note.length>a.note.length))a.note=b.note;if(b.star&&!a.star)a.star=b.star;}
   for(const k in (loc.rlog||{})){m.rlog[k]=Object.assign({},loc.rlog[k],m.rlog[k]||{})}
+  m.dreams=m.dreams||{};for(const k in (loc.dreams||{})){const a=m.dreams[k],b=loc.dreams[k];if(!a||((b.text||'').length>(a.text||'').length))m.dreams[k]=b}
   ['tasks','events','projects','routines','plans'].forEach(key=>{const ids=new Set((m[key]||[]).map(x=>x.id));
     (loc[key]||[]).forEach(x=>{if(!ids.has(x.id)&&(x._n||0)>(cs.updated||0))m[key].push(x)})});
   m.updated=Date.now();return m;
@@ -637,6 +640,50 @@ function readEd(){const E=ui.ed;if(!E)return;const v=id=>{const x=$('#'+id);retu
   const ch=document.querySelectorAll('input[name=edw]');if(ch.length)E.days=[...ch].filter(x=>x.checked).map(x=>+x.value);
   const cc=document.querySelector('input[name=edc]:checked');if(cc)E.c=+cc.value;if(v('edn'))E.n=Math.max(1,Math.min(60,parseInt(v('edn'))||1));if(v('edu')!==null)E.until=v('edu')||''}
 
+/* ---------- Сны ---------- */
+const DTAGS=[['vivid','Яркий'],['night','Кошмар'],['lucid','Осознанный'],['rep','Повторяющийся']];
+const hasDream=k=>!!(S.dreams&&S.dreams[k]&&S.dreams[k].text&&S.dreams[k].text.trim());
+const sni=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'сон':a>=2&&a<=4&&(b<12||b>14)?'сна':'снов'};
+function dreamHits(){const q=(ui.dq||'').trim().toLowerCase();if(!q)return null;return Object.keys(S.dreams||{}).filter(k=>hasDream(k)&&S.dreams[k].text.toLowerCase().includes(q)).sort().reverse()}
+function dreamList(){
+  const H=dreamHits(),q=(ui.dq||'').trim().toLowerCase();
+  const L=H||(ui.dfav?Object.keys(S.dreams||{}).filter(hasDream).sort().reverse():null);if(!L)return'';
+  if(!L.length)return `<p class="hint">${H?'Ничего не нашлось.':'Снов пока нет. Утром выбери день и запиши, что снилось.'}</p>`;
+  return (H?`<p class="hint" style="margin:4px 0">Найдено: ${H.length}</p>`:'')+L.slice(0,60).map(k=>{const d=S.dreams[k],t=d.text.replace(/\s+/g,' '),i=q?Math.max(0,t.toLowerCase().indexOf(q)-40):0,frag=(i?'…':'')+t.slice(i,i+140)+(t.length>i+140?'…':''),hd=human(k),tg=(d.tags||[]).map(x=>(DTAGS.find(y=>y[0]===x)||[,''])[1]).filter(Boolean).join(' · ');
+    return `<button class="dentry dream${k===ui.dk?' on':''}" data-a="dgo" data-k="${k}"><b>☾ ${hd.charAt(0).toUpperCase()+hd.slice(1)}</b>${tg?`<span>${tg}</span>`:''}<p>${esc(frag)}</p></button>`}).join('');
+}
+function dreamCal(){
+  const m=ui.dm||(ui.dk||today()).slice(0,7),[y,mo]=m.split('-').map(Number),first=new Date(y,mo-1,1),n=new Date(y,mo,0).getDate(),t=today(),sel=ui.dk||t;
+  const hits=new Set(dreamHits()||[]);
+  let g=DN.map(d=>`<span class="dwd">${d}</span>`).join('')+'<i></i>'.repeat((first.getDay()+6)%7);
+  for(let d=1;d<=n;d++){const k=m+'-'+pad(d);
+    if(k>t){g+=`<span class="dc fut">${d}</span>`;continue}
+    const dr=hasDream(k)?S.dreams[k]:null,tg=dr&&dr.tags||[];
+    g+=`<button class="dc ${dr?'dr'+(tg.includes('night')?' drn':tg.includes('lucid')?' drl':''):'nd'}${k===sel?' sel':''}${k===t?' t':''}${hits.has(k)?' hit':''}" data-a="dday" data-k="${k}" aria-label="${human(k)}${dr?', есть сон':''}">${d}</button>`}
+  const cnt=Object.keys(S.dreams||{}).filter(k=>k.startsWith(m)&&hasDream(k)).length;
+  const title=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(/\s?г\.$/,'');
+  return `<div class="between dmh"><button class="ic" data-a="dmon" data-d="-1" aria-label="Предыдущий месяц">‹</button><b>${title.charAt(0).toUpperCase()+title.slice(1)}</b><button class="ic" data-a="dmon" data-d="1" aria-label="Следующий месяц"${m>=t.slice(0,7)?' disabled':''}>›</button></div>
+  <div class="dgrid">${g}</div><p class="hint dsum">В ${RUM[mo-1]}: ${cnt} ${sni(cnt)}</p>`;
+}
+function dreamHTML(){
+  const k=ui.dk||today(),dr=(S.dreams||{})[k]||{},isT=k===today(),tg=dr.tags||[];
+  const dl=new Date(k+'T12:00').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/\s?г\.$/,'');
+  const total=Object.keys(S.dreams||{}).filter(hasDream).length;
+  return `<div class="wrap">${modeSwitch()}
+  <div class="djour"><div class="dleft">
+   <div class="row" style="margin:0 0 12px;flex-wrap:nowrap"><input id="dq" type="search" placeholder="Поиск по снам" value="${esc(ui.dq||'')}" style="flex:1"><button class="sm ${ui.dfav?'pri':'soft'}" data-a="dfav" aria-pressed="${!!ui.dfav}" style="white-space:nowrap">Все сны${total?' · '+total:''}</button></div>
+   <div class="card" id="dcal">${dreamCal()}</div>
+   <div class="stack" id="dlist" style="margin-top:10px">${dreamList()}</div>
+  </div><div class="dright">
+   <div class="dnav"><button class="ic" data-a="dprev" aria-label="Предыдущий день">‹</button><b class="dtitle">☾ ${dl.charAt(0).toUpperCase()+dl.slice(1)}</b><button class="ic" data-a="dnext" aria-label="Следующий день" ${isT?'disabled':''}>›</button>${isT?'':'<button class="soft sm" data-a="dtoday">Сегодня</button>'}</div>
+   <div class="row" style="margin:10px 0 0">${DTAGS.map(([id,l])=>`<button class="mn${tg.includes(id)?' on':''}" data-a="dtag" data-t="${id}" aria-pressed="${tg.includes(id)}">${l}</button>`).join('')}</div>
+   <textarea class="dreamtx diary" data-k="${k}" placeholder="${isT?'Что снилось этой ночью? Пиши сразу, пока не забылось: места, люди, чувства…':'Сон в ночь на этот день'}">${esc(dr.text||'')}</textarea>
+   <div class="dmeta"><span id="dwc">${dr.text?((dr.text.match(/\S+/g)||[]).length+' сл.'):''}</span><span id="dsaved">${dr.text?'Сохранено':''}</span></div>
+  </div></div>
+  <p class="foot">Сон записывается на день, когда ты проснулся. Закрашенные дни — есть сон, красноватые — кошмары, бирюзовые — осознанные. Сны видишь только ты.</p></div>`;
+}
+const modeSwitch=()=>`<div class="between" style="margin:22px 0 14px"><h2 style="margin:0">${ui.dmode==='dream'?'Сны':'Дневник'}</h2><div class="seg ymseg" style="margin:0;max-width:240px">${[['diary','Дневник'],['dream','Сны']].map(([m,l])=>`<button class="${(ui.dmode||'diary')===m?'on':''}" data-a="dmode" data-m="${m}">${l}</button>`).join('')}</div></div>`;
+
 /* ---------- Дневник: календарь месяца + страница дня ---------- */
 const shift=(k,n)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+n);return dk(d)};
 const hasNote=k=>!!(S.days[k]&&S.days[k].note&&S.days[k].note.trim());
@@ -672,13 +719,14 @@ function diaryCal(){
   <p class="hint dsum">В ${RUM[mo-1]}: ${cnt} ${zap(cnt)}${st>1?` · серия ${st} ${st%10>=2&&st%10<=4&&(st%100<12||st%100>14)?'дня':st%10===1&&st%100!==11?'день':'дней'} подряд`:''}</p>`;
 }
 function diaryHTML(){
+  if(ui.dmode==='dream')return dreamHTML();
   const k=ui.dk||today(),x=S.days[k]||{},isT=k===today(),n=((x.note||'').match(/\S+/g)||[]).length;
   const dl=new Date(k+'T12:00').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/\s?г\.$/,'');
   const sc=isT?score(k):x,v=dayPct(k),L=S.rlog[k]||{};
   const done=[...S.tasks.filter(t=>t.s==='done'&&t.done===k).map(t=>esc(t.t)),
     ...S.routines.filter(r=>L[r.id]).map(r=>esc(r.t)+(L[r.id]==='min'?' <span class="mute">(минимум)</span>':'')),
     ...S.events.filter(e=>e.done&&e.done[k]).map(e=>`<span class="mute">${e.a}</span> ${esc(e.t)}`)];
-  return `<div class="wrap"><h2 style="margin-top:22px">Дневник</h2>
+  return `<div class="wrap">${modeSwitch()}
   <div class="djour"><div class="dleft">
    <div class="row" style="margin:0 0 12px;flex-wrap:nowrap"><input id="dq" type="search" placeholder="Поиск по дневнику" value="${esc(ui.dq||'')}" style="flex:1"><button class="sm ${ui.dfav?'pri':'soft'}" data-a="dfav" aria-pressed="${!!ui.dfav}" style="white-space:nowrap">★ ${Object.keys(S.days).filter(isStar).length||''}</button></div>
    <div class="card" id="dcal">${diaryCal()}</div>
@@ -742,6 +790,8 @@ document.addEventListener('click',e=>{
   else if(a==='dprev'){ui.dk=shift(ui.dk||today(),-1);ui.dm=ui.dk.slice(0,7);render()}
   else if(a==='dnext'){const n=shift(ui.dk||today(),1);ui.dk=n>today()?today():n;ui.dm=ui.dk.slice(0,7);render()}
   else if(a==='dtoday'){ui.dk=today();ui.dm=null;render()}
+  else if(a==='dmode'){ui.dmode=b.dataset.m;ui.dfav=false;ui.dq='';render()}
+  else if(a==='dtag'){S.dreams=S.dreams||{};const k=ui.dk||today(),d=S.dreams[k]||(S.dreams[k]={}),t=b.dataset.t;d.tags=d.tags||[];const i=d.tags.indexOf(t);if(i>=0)d.tags.splice(i,1);else d.tags.push(t);if(!d.tags.length&&!(d.text||'').trim())delete S.dreams[k];save()}
   else if(a==='dstar'){const d=day(ui.dk||today());if(d.star)delete d.star;else{d.star=1;toast('Запись отмечена как ценная')}save()}
   else if(a==='dfav'){ui.dfav=!ui.dfav;render()}
   else if(a==='dday'){ui.dk=b.dataset.k;render();if(innerWidth<1000){const r=$('.dright');if(r)r.scrollIntoView({behavior:'smooth'})}}
@@ -834,7 +884,10 @@ document.addEventListener('input',e=>{
   if(el.classList.contains('dnote')){const k=el.dataset.k;clearTimeout(noteT);const st=$('#dsaved');if(st)st.textContent='…';
     noteT=setTimeout(()=>{const v=el.value,d=day(k);if(v.trim()){d.note=v;d.nt=Date.now()}else delete d.note;save(false);if(st)st.textContent='Сохранено'},600);
     const wc=$('#dwc');if(wc){const n=(el.value.match(/\S+/g)||[]).length;wc.textContent=n?n+' сл.':''}}
-  if(el.id==='dq'){ui.dq=el.value;const L=$('#dlist');if(L)L.innerHTML=diaryList();const C=$('#dcal');if(C)C.innerHTML=diaryCal()}
+  if(el.id==='dq'){ui.dq=el.value;const dm=ui.dmode==='dream',L=$('#dlist');if(L)L.innerHTML=dm?dreamList():diaryList();const C=$('#dcal');if(C)C.innerHTML=dm?dreamCal():diaryCal()}
+  if(el.classList.contains('dreamtx')){const k=el.dataset.k;clearTimeout(noteT);const st=$('#dsaved');if(st)st.textContent='…';
+    noteT=setTimeout(()=>{S.dreams=S.dreams||{};const v=el.value,d=S.dreams[k]||(S.dreams[k]={});if(v.trim()){d.text=v;d.at=Date.now()}else if(!(d.tags&&d.tags.length))delete S.dreams[k];else delete d.text;save(false);if(st)st.textContent='Сохранено';const C=$('#dcal');if(C)C.innerHTML=dreamCal()},600);
+    const wc=$('#dwc');if(wc){const n=(el.value.match(/\S+/g)||[]).length;wc.textContent=n?n+' сл.':''}}
 });
 document.addEventListener('change',e=>{if(e.target.id==='edr'){readEd();render();const s2=$('#edr');if(s2)s2.focus()}});
 document.addEventListener('click',e=>{const c=e.target.closest('.cg-col');if(!c||e.target.closest('.ev'))return;const r=c.getBoundingClientRect(),m=Math.floor(((e.clientY-r.top)/HPX+(ui.h0||0))*2)/2;
